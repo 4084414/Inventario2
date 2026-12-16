@@ -10,6 +10,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import 'repositories/asset_sales_repository.dart';
+import 'repositories/sales_repository.dart';
+import 'screens/sales_report_screen.dart';
+
 // Cargamos la información de fechas en español antes de arrancar la aplicación.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,9 +23,14 @@ Future<void> main() async {
 
 // Aquí se define el idioma, el aspecto general y la pantalla inicial.
 class AplicacionInventario extends StatelessWidget {
-  const AplicacionInventario({super.key, this.catalogoInicial});
+  const AplicacionInventario({
+    super.key,
+    this.catalogoInicial,
+    this.salesRepository,
+  });
 
   final List<Producto>? catalogoInicial;
+  final SalesRepository? salesRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +49,10 @@ class AplicacionInventario extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF7F8F6),
         useMaterial3: true,
       ),
-      home: PantallaInventario(catalogoInicial: catalogoInicial),
+      home: PantallaInventario(
+        catalogoInicial: catalogoInicial,
+        salesRepository: salesRepository,
+      ),
     );
   }
 }
@@ -121,9 +133,14 @@ Future<List<Producto>> cargarCatalogoInventario() async {
 
 // Pantalla que muestra los productos y permite añadirlos o eliminarlos.
 class PantallaInventario extends StatefulWidget {
-  const PantallaInventario({super.key, this.catalogoInicial});
+  const PantallaInventario({
+    super.key,
+    this.catalogoInicial,
+    this.salesRepository,
+  });
 
   final List<Producto>? catalogoInicial;
+  final SalesRepository? salesRepository;
 
   @override
   State<PantallaInventario> createState() => _PantallaInventarioState();
@@ -248,13 +265,32 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     );
   }
 
+  Future<void> _abrirInformeVentas() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => SalesReportScreen(
+          repository: widget.salesRepository ?? AssetSalesRepository(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final categorias = _categorias;
     final productosVisibles = _productosFiltrados;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mi inventario')),
+      appBar: AppBar(
+        title: const Text('Mi inventario'),
+        actions: [
+          IconButton(
+            tooltip: 'Informe de ventas',
+            onPressed: _abrirInformeVentas,
+            icon: const Icon(Icons.bar_chart),
+          ),
+        ],
+      ),
       body: _cargando
           ? const Center(child: Text('Cargando el inventario...'))
           : _errorCarga != null

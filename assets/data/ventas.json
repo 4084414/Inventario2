@@ -1,0 +1,65 @@
+[
+  {
+    "id": "V-001",
+    "date": "2026-01-08",
+    "category": "Ropa",
+    "netAmount": 240.00,
+    "vatAmount": 50.40
+  },
+  {
+    "id": "V-002",
+    "date": "2026-01-19",
+    "category": "Ferretería",
+    "netAmount": 180.00,
+    "vatAmount": 37.80
+  },
+  {
+    "id": "V-003",
+    "date": "2026-01-26",
+    "category": "Limpieza",
+    "netAmount": 95.50,
+    "vatAmount": 20.055
+  },
+  {
+    "id": "V-004",
+    "date": "2026-02-04",
+    "category": "Ropa",
+    "netAmount": 315.00,
+    "vatAmount": 66.15
+  },
+  {
+    "id": "V-005",
+    "date": "2026-02-12",
+    "category": "Ferretería",
+    "netAmount": 425.75,
+    "vatAmount": 89.4075
+  },
+  {
+    "id": "V-006",
+    "date": "2026-02-23",
+    "category": "Limpieza",
+    "netAmount": 132.00,
+    "vatAmount": 27.72
+  },
+  {
+    "id": "V-007",
+    "date": "2026-03-03",
+    "category": "Ropa",
+    "netAmount": 198.40,
+    "vatAmount": 41.664
+  },
+  {
+    "id": "V-008",
+    "date": "2026-03-16",
+    "category": "Ferretería",
+    "netAmount": 276.20,
+    "vatAmount": 58.002
+  },
+  {
+    "id": "V-009",
+    "date": "2026-03-28",
+    "category": "Limpieza",
+    "netAmount": 164.80,
+    "vatAmount": 34.608
+  }
+]
