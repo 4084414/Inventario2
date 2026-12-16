@@ -20,6 +20,34 @@ class SalesCategoryGroup {
   double get totalWithVat => amount + vatAmount;
 }
 
+class SalesReportTotals {
+  const SalesReportTotals({
+    required this.categoryCount,
+    required this.lineCount,
+    required this.units,
+    required this.taxableBase,
+    required this.vatAmount,
+  });
+
+  factory SalesReportTotals.fromSales(List<Sale> sales) {
+    return SalesReportTotals(
+      categoryCount: sales.map((sale) => sale.category).toSet().length,
+      lineCount: sales.length,
+      units: sales.fold(0, (total, sale) => total + sale.units),
+      taxableBase: sales.fold(0, (total, sale) => total + sale.amount),
+      vatAmount: sales.fold(0, (total, sale) => total + sale.vatAmount),
+    );
+  }
+
+  final int categoryCount;
+  final int lineCount;
+  final int units;
+  final double taxableBase;
+  final double vatAmount;
+
+  double get totalWithVat => taxableBase + vatAmount;
+}
+
 List<SalesCategoryGroup> groupSalesByCategory(List<Sale> sales) {
   final salesByCategory = <String, List<Sale>>{};
   for (final sale in sales) {
@@ -60,14 +88,7 @@ class SalesReport extends ReportTemplate {
     );
     final groups = groupSalesByCategory(sales);
 
-    final totalNet = sales.fold<double>(
-      0,
-      (total, sale) => total + sale.netAmount,
-    );
-    final totalVat = sales.fold<double>(
-      0,
-      (total, sale) => total + sale.vatAmount,
-    );
+    final totals = SalesReportTotals.fromSales(sales);
 
     return [
       if (sales.isEmpty)
@@ -178,11 +199,15 @@ class SalesReport extends ReportTemplate {
               'Resumen',
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
             ),
-            pw.Text('Número de líneas: ${sales.length}'),
-            pw.Text('Base imponible: ${currencyFormat.format(totalNet)}'),
-            pw.Text('IVA: ${currencyFormat.format(totalVat)}'),
+            pw.Text('Número de categorías: ${totals.categoryCount}'),
+            pw.Text('Número de líneas: ${totals.lineCount}'),
+            pw.Text('Unidades totales: ${totals.units}'),
             pw.Text(
-              'Total con IVA: ${currencyFormat.format(totalNet + totalVat)}',
+              'Base imponible: ${currencyFormat.format(totals.taxableBase)}',
+            ),
+            pw.Text('IVA (21 %): ${currencyFormat.format(totals.vatAmount)}'),
+            pw.Text(
+              'Total con IVA: ${currencyFormat.format(totals.totalWithVat)}',
             ),
           ],
         ),

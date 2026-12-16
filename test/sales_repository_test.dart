@@ -218,6 +218,39 @@ void main() {
     },
   );
 
+  test(
+    'sales totals include categories, lines, units, base, VAT, and total',
+    () {
+      final totals = SalesReportTotals.fromSales([
+        _sale(
+          id: 'V-1',
+          date: DateTime(2026, 1, 1),
+          category: 'Ropa',
+          units: 2,
+          unitPrice: 50,
+          amount: 100,
+          vatAmount: 21,
+        ),
+        _sale(
+          id: 'V-2',
+          date: DateTime(2026, 1, 2),
+          category: 'Ferretería',
+          units: 4,
+          unitPrice: 75,
+          amount: 300,
+          vatAmount: 63,
+        ),
+      ]);
+
+      expect(totals.categoryCount, 2);
+      expect(totals.lineCount, 2);
+      expect(totals.units, 6);
+      expect(totals.taxableBase, 400);
+      expect(totals.vatAmount, 84);
+      expect(totals.totalWithVat, 484);
+    },
+  );
+
   test('sales PDF uses its selected period as the template subtitle', () async {
     await initializeDateFormatting('es_ES');
     final report = SalesReport(
