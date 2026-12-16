@@ -18,10 +18,12 @@ Se puede elegir una categoría concreta o «Todas las categorías», y activar
 «Solo stock bajo». Los filtros se combinan y el PDF indica cuáles se aplicaron.
 Cuando no queda ningún producto, aparece un mensaje en vez de una tabla vacía.
 
-El informe usa `pw.MultiPage` para repartir el contenido entre páginas. La
-cabecera muestra el título y la fecha y hora; el filtro aparece antes del
-detalle; la tabla repite sus títulos al continuar en otra página; el resumen
-queda después del detalle y el pie muestra la página actual y el total.
+El informe usa `ReportTemplate` y `pw.MultiPage` para repartir el contenido
+entre páginas. La plantilla común fija las fuentes Roboto, los márgenes A4, la
+cabecera con título, subtítulo y fecha de generación, y el pie con la
+numeración. `InformeInventario` aporta el título, el filtro como subtítulo y
+`buildContent()` con el detalle y el resumen. La tabla repite sus títulos al
+continuar en otra página.
 
 ## Cambios hechos a la tabla
 

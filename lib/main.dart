@@ -4,14 +4,15 @@ import 'dart:typed_data';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'repositories/asset_sales_repository.dart';
 import 'repositories/sales_repository.dart';
+import 'reports/report_template.dart';
 import 'screens/sales_report_screen.dart';
 
 // Cargamos la información de fechas en español antes de arrancar la aplicación.
@@ -644,159 +645,130 @@ class _PantallaInformeInventarioState extends State<PantallaInformeInventario> {
   }
 }
 
-// Crea el informe con la lista ya filtrada y devuelve el PDF listo para imprimir.
+// Mantiene la función pública que usa la pantalla y delega el diseño común.
 Future<Uint8List> generarInformeInventarioPdf({
   required List<Producto> productos,
   required String filtro,
-}) async {
-  // Usamos las fuentes del proyecto para que los acentos y el símbolo € se vean bien.
-  final fuente = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
-  );
-  final negrita = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
-  );
-  final fecha = DateFormat(
-    "d 'de' MMMM 'de' y, HH:mm",
-    'es_ES',
-  ).format(DateTime.now());
-  final formatoPrecio = NumberFormat.currency(
-    locale: 'es_ES',
-    symbol: '€',
-    decimalDigits: 2,
-    customPattern: '#,##0.00 ¤',
-  );
-  // El resumen y la tabla se calculan solo con los productos que recibió el filtro.
-  final bajoMinimo = productos
-      .where((producto) => producto.stock < producto.stockMinimo)
-      .length;
-  final unidadesTotales = productos.fold<int>(
-    0,
-    (total, producto) => total + producto.stock,
-  );
-  final valorTotal = productos.fold<double>(
-    0,
-    (total, producto) => total + producto.stock * producto.precioUnitario,
-  );
-  // Cada fila incluye el stock actual y el mínimo para que se puedan comparar.
-  final filas = productos
-      .map(
-        (producto) => [
-          producto.codigo,
-          producto.nombre,
-          producto.categoria,
-          '${producto.stock} / ${producto.stockMinimo}',
-          formatoPrecio.format(producto.precioUnitario),
-          formatoPrecio.format(producto.stock * producto.precioUnitario),
-        ],
-      )
-      .toList();
+}) {
+  return InformeInventario(productos: productos, filtro: filtro).generatePdf();
+}
 
-  final documento = pw.Document();
-  documento.addPage(
-    // MultiPage reparte la tabla entre páginas y repite cabecera y pie en cada una.
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      maxPages: 1000,
-      theme: pw.ThemeData.withFont(base: fuente, bold: negrita),
-      header: (_) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                'Informe de inventario',
-                style: pw.TextStyle(font: negrita, fontSize: 16),
-              ),
-              pw.Text('Generado: $fecha', style: pw.TextStyle(font: fuente)),
-            ],
+class InformeInventario extends ReportTemplate {
+  InformeInventario({required this.productos, required this.filtro});
+
+  final List<Producto> productos;
+  final String filtro;
+
+  @override
+  String get title => 'Informe de inventario';
+
+  @override
+  String get subtitle => 'Filtro aplicado: $filtro';
+
+  @override
+  List<pw.Widget> buildContent() {
+    final formatoPrecio = NumberFormat.currency(
+      locale: 'es_ES',
+      symbol: '€',
+      decimalDigits: 2,
+      customPattern: '#,##0.00 ¤',
+    );
+    final bajoMinimo = productos
+        .where((producto) => producto.stock < producto.stockMinimo)
+        .length;
+    final unidadesTotales = productos.fold<int>(
+      0,
+      (total, producto) => total + producto.stock,
+    );
+    final valorTotal = productos.fold<double>(
+      0,
+      (total, producto) => total + producto.stock * producto.precioUnitario,
+    );
+    final filas = productos
+        .map(
+          (producto) => [
+            producto.codigo,
+            producto.nombre,
+            producto.categoria,
+            '${producto.stock} / ${producto.stockMinimo}',
+            formatoPrecio.format(producto.precioUnitario),
+            formatoPrecio.format(producto.stock * producto.precioUnitario),
+          ],
+        )
+        .toList();
+
+    return [
+      if (productos.isEmpty)
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 12),
+          child: pw.Text(
+            'No hay productos que coincidan con los filtros seleccionados.',
           ),
-          pw.Divider(color: PdfColors.grey400),
-        ],
-      ),
-      // El contexto conoce el número de página y el total al dibujar el pie.
-      footer: (context) => pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: pw.Text('Página ${context.pageNumber} de ${context.pagesCount}'),
-      ),
-      build: (_) => [
-        pw.Text('Filtro aplicado: $filtro'),
-        if (productos.isEmpty)
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 12),
-            child: pw.Text(
-              'No hay productos que coincidan con los filtros seleccionados.',
-            ),
-          )
-        else ...[
-          pw.TableHelper.fromTextArray(
-            headers: const [
-              'Código',
-              'Producto',
-              'Categoría',
-              'Stock / mín.',
-              'Precio unitario',
-              'Valor del stock',
-            ],
-            data: filas,
-            // La cabecera se repite cuando la tabla continúa en otra página.
-            headerCount: 1,
-            headerDecoration: const pw.BoxDecoration(
-              color: PdfColors.blueGrey800,
-            ),
-            headerStyle: pw.TextStyle(font: negrita, color: PdfColors.white),
-            cellStyle: pw.TextStyle(font: fuente, fontSize: 8),
-            // Alineamos juntas las columnas de stock y de importes.
-            cellAlignments: const {
-              3: pw.Alignment.centerRight,
-              4: pw.Alignment.centerRight,
-              5: pw.Alignment.centerRight,
-            },
-            columnWidths: const {
-              0: pw.FixedColumnWidth(55),
-              1: pw.FlexColumnWidth(2),
-              2: pw.FlexColumnWidth(1.4),
-            },
-            cellDecoration: (columna, valor, numeroFila) {
-              final producto = productos[numeroFila - 1];
-              return producto.stock < producto.stockMinimo
-                  ? const pw.BoxDecoration(color: PdfColors.red100)
-                  : const pw.BoxDecoration();
-            },
+        )
+      else ...[
+        pw.TableHelper.fromTextArray(
+          headers: const [
+            'Código',
+            'Producto',
+            'Categoría',
+            'Stock / mín.',
+            'Precio unitario',
+            'Valor del stock',
+          ],
+          data: filas,
+          headerCount: 1,
+          headerDecoration: const pw.BoxDecoration(
+            color: PdfColors.blueGrey800,
           ),
-          pw.Text('En rojo: productos por debajo del stock mínimo.'),
-        ],
-        pw.SizedBox(height: 12),
-        // Al final mostramos cuántos productos hay, cuántos están bajo mínimo y su valor.
-        pw.Container(
-          padding: const pw.EdgeInsets.all(10),
-          decoration: pw.BoxDecoration(
-            color: PdfColors.grey100,
-            border: pw.Border.all(color: PdfColors.grey400),
+          headerStyle: pw.TextStyle(
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColors.white,
           ),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'Resumen',
-                style: pw.TextStyle(font: negrita, fontSize: 12),
-              ),
-              pw.Text('Número de productos: ${productos.length}'),
-              pw.Text('Unidades totales: $unidadesTotales'),
-              pw.Text('Productos con stock bajo: $bajoMinimo'),
-              pw.Text(
-                'Valor total del inventario: '
-                '${formatoPrecio.format(valorTotal)}',
-              ),
-            ],
-          ),
+          cellStyle: const pw.TextStyle(fontSize: 8),
+          cellAlignments: const {
+            3: pw.Alignment.centerRight,
+            4: pw.Alignment.centerRight,
+            5: pw.Alignment.centerRight,
+          },
+          columnWidths: const {
+            0: pw.FixedColumnWidth(55),
+            1: pw.FlexColumnWidth(2),
+            2: pw.FlexColumnWidth(1.4),
+          },
+          cellDecoration: (columna, valor, numeroFila) {
+            final producto = productos[numeroFila - 1];
+            return producto.stock < producto.stockMinimo
+                ? const pw.BoxDecoration(color: PdfColors.red100)
+                : const pw.BoxDecoration();
+          },
         ),
+        pw.Text('En rojo: productos por debajo del stock mínimo.'),
       ],
-    ),
-  );
-
-  return documento.save();
+      pw.SizedBox(height: 12),
+      pw.Container(
+        padding: const pw.EdgeInsets.all(10),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.grey100,
+          border: pw.Border.all(color: PdfColors.grey400),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              'Resumen',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
+            ),
+            pw.Text('Número de productos: ${productos.length}'),
+            pw.Text('Unidades totales: $unidadesTotales'),
+            pw.Text('Productos con stock bajo: $bajoMinimo'),
+            pw.Text(
+              'Valor total del inventario: ${formatoPrecio.format(valorTotal)}',
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
 }
 
 // Tarjeta con los datos del producto y el botón para borrarlo.
