@@ -251,18 +251,44 @@ void main() {
     },
   );
 
+  test('chart axis uses rounded ticks that cover the largest category', () {
+    final ticks = roundedYAxisTicks(876);
+
+    expect(ticks, [0, 200, 400, 600, 800, 1000]);
+    expect(ticks.last, greaterThanOrEqualTo(876));
+    expect(roundedYAxisTicks(0), [0, 1]);
+  });
+
   test('sales PDF uses its selected period as the template subtitle', () async {
     await initializeDateFormatting('es_ES');
     final report = SalesReport(
       sales: [
         _sale(
-          id: 'V-PDF',
+          id: 'V-PDF-1',
           date: DateTime(2026, 3, 10),
           category: 'Ferretería',
           units: 2,
           unitPrice: 50,
           amount: 100,
           vatAmount: 21,
+        ),
+        _sale(
+          id: 'V-PDF-2',
+          date: DateTime(2026, 3, 11),
+          category: 'Ropa',
+          units: 3,
+          unitPrice: 40,
+          amount: 120,
+          vatAmount: 25.2,
+        ),
+        _sale(
+          id: 'V-PDF-3',
+          date: DateTime(2026, 3, 12),
+          category: 'Limpieza',
+          units: 4,
+          unitPrice: 10,
+          amount: 40,
+          vatAmount: 8.4,
         ),
       ],
       periodLabel: 'Periodo: 1 mar 2026 – 31 mar 2026',

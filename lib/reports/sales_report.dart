@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -48,6 +50,33 @@ class SalesReportTotals {
   double get totalWithVat => taxableBase + vatAmount;
 }
 
+List<double> roundedYAxisTicks(double maximum) {
+  if (!maximum.isFinite) {
+    throw ArgumentError.value(maximum, 'maximum', 'must be finite');
+  }
+  if (maximum <= 0) return const [0, 1];
+
+  final rawStep = maximum / 5;
+  final magnitude = math
+      .pow(10, (math.log(rawStep) / math.ln10).floor())
+      .toDouble();
+  final normalizedStep = rawStep / magnitude;
+  final stepFactor = normalizedStep <= 1
+      ? 1
+      : normalizedStep <= 2
+      ? 2
+      : normalizedStep <= 5
+      ? 5
+      : 10;
+  final step = magnitude * stepFactor;
+  final intervals = (maximum / step).ceil();
+
+  return List<double>.generate(
+    intervals + 1,
+    (index) => (index * step).toDouble(),
+  );
+}
+
 List<SalesCategoryGroup> groupSalesByCategory(List<Sale> sales) {
   final salesByCategory = <String, List<Sale>>{};
   for (final sale in sales) {
@@ -89,6 +118,11 @@ class SalesReport extends ReportTemplate {
     final groups = groupSalesByCategory(sales);
 
     final totals = SalesReportTotals.fromSales(sales);
+    final maximumAmount = groups.fold<double>(
+      0,
+      (maximum, group) => math.max(maximum, group.amount),
+    );
+    final categories = groups.map((group) => group.category).toList();
 
     return [
       if (sales.isEmpty)
@@ -96,7 +130,50 @@ class SalesReport extends ReportTemplate {
           padding: const pw.EdgeInsets.symmetric(vertical: 12),
           child: pw.Text('No hay ventas en el periodo seleccionado.'),
         )
-      else
+      else ...[
+        pw.Text(
+          'Importe por categoría',
+          style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
+        ),
+        pw.SizedBox(
+          height: 220,
+          child: pw.Chart(
+            grid: pw.CartesianGrid(
+              xAxis: pw.FixedAxis<int>(
+                List<int>.generate(categories.length + 2, (index) => index),
+                format: (value) {
+                  final categoryIndex = value.toInt() - 1;
+                  if (categoryIndex < 0 || categoryIndex >= categories.length) {
+                    return '';
+                  }
+                  return categories[categoryIndex];
+                },
+                textStyle: const pw.TextStyle(fontSize: 8),
+              ),
+              yAxis: pw.FixedAxis<double>(
+                roundedYAxisTicks(maximumAmount),
+                format: (value) => currencyFormat.format(value),
+                textStyle: const pw.TextStyle(fontSize: 8),
+                divisions: true,
+                divisionsColor: PdfColors.grey300,
+              ),
+            ),
+            datasets: [
+              pw.BarDataSet<pw.PointChartValue>(
+                data: [
+                  for (var index = 0; index < groups.length; index++)
+                    pw.PointChartValue(
+                      (index + 1).toDouble(),
+                      groups[index].amount,
+                    ),
+                ],
+                color: PdfColors.blueGrey700,
+                width: 16,
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 12),
         for (final group in groups) ...[
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -185,6 +262,7 @@ class SalesReport extends ReportTemplate {
           ),
           pw.SizedBox(height: 8),
         ],
+      ],
       pw.SizedBox(height: 12),
       pw.Container(
         padding: const pw.EdgeInsets.all(10),
