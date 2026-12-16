@@ -5,6 +5,39 @@ import 'package:pdf/widgets.dart' as pw;
 import '../models/sale.dart';
 import 'report_template.dart';
 
+class SalesCategoryGroup {
+  SalesCategoryGroup({required this.category, required List<Sale> lines})
+    : lines = List<Sale>.unmodifiable(lines);
+
+  final String category;
+  final List<Sale> lines;
+
+  int get lineCount => lines.length;
+  int get units => lines.fold(0, (total, sale) => total + sale.units);
+  double get amount => lines.fold(0, (total, sale) => total + sale.amount);
+  double get vatAmount =>
+      lines.fold(0, (total, sale) => total + sale.vatAmount);
+  double get totalWithVat => amount + vatAmount;
+}
+
+List<SalesCategoryGroup> groupSalesByCategory(List<Sale> sales) {
+  final salesByCategory = <String, List<Sale>>{};
+  for (final sale in sales) {
+    salesByCategory.putIfAbsent(sale.category, () => []).add(sale);
+  }
+
+  final groups = salesByCategory.entries.map((entry) {
+    final lines = entry.value..sort((a, b) => a.date.compareTo(b.date));
+    return SalesCategoryGroup(category: entry.key, lines: lines);
+  }).toList();
+  groups.sort((a, b) {
+    final amountOrder = b.amount.compareTo(a.amount);
+    if (amountOrder != 0) return amountOrder;
+    return a.category.toLowerCase().compareTo(b.category.toLowerCase());
+  });
+  return groups;
+}
+
 class SalesReport extends ReportTemplate {
   SalesReport({required this.sales, required this.periodLabel});
 
@@ -25,31 +58,7 @@ class SalesReport extends ReportTemplate {
       decimalDigits: 2,
       customPattern: '#,##0.00 ¤',
     );
-    final salesByCategory = <String, List<Sale>>{};
-    for (final sale in sales) {
-      salesByCategory.putIfAbsent(sale.category, () => []).add(sale);
-    }
-
-    final categories = salesByCategory.keys.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    final rows = categories.map((category) {
-      final categorySales = salesByCategory[category]!;
-      final netAmount = categorySales.fold<double>(
-        0,
-        (total, sale) => total + sale.netAmount,
-      );
-      final vatAmount = categorySales.fold<double>(
-        0,
-        (total, sale) => total + sale.vatAmount,
-      );
-      return [
-        category,
-        '${categorySales.length}',
-        currencyFormat.format(netAmount),
-        currencyFormat.format(vatAmount),
-        currencyFormat.format(netAmount + vatAmount),
-      ];
-    }).toList();
+    final groups = groupSalesByCategory(sales);
 
     final totalNet = sales.fold<double>(
       0,
@@ -67,31 +76,94 @@ class SalesReport extends ReportTemplate {
           child: pw.Text('No hay ventas en el periodo seleccionado.'),
         )
       else
-        pw.TableHelper.fromTextArray(
-          headers: const [
-            'Categoría',
-            'Ventas',
-            'Base imponible',
-            'IVA',
-            'Total con IVA',
-          ],
-          data: rows,
-          headerCount: 1,
-          headerDecoration: const pw.BoxDecoration(
-            color: PdfColors.blueGrey800,
+        for (final group in groups) ...[
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  group.category,
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                ),
+                pw.Text(
+                  'Importe: ${currencyFormat.format(group.amount)}',
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+              ],
+            ),
           ),
-          headerStyle: pw.TextStyle(
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.white,
+          pw.TableHelper.fromTextArray(
+            headers: const [
+              'Fecha',
+              'Cliente',
+              'Producto',
+              'Unidades',
+              'Precio',
+              'Importe',
+            ],
+            data: group.lines
+                .map(
+                  (sale) => [
+                    DateFormat('dd/MM/yyyy', 'es_ES').format(sale.date),
+                    sale.customer,
+                    sale.product,
+                    '${sale.units}',
+                    currencyFormat.format(sale.unitPrice),
+                    currencyFormat.format(sale.amount),
+                  ],
+                )
+                .toList(),
+            headerCount: 1,
+            headerDecoration: const pw.BoxDecoration(
+              color: PdfColors.blueGrey800,
+            ),
+            headerStyle: pw.TextStyle(
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+            ),
+            cellStyle: const pw.TextStyle(fontSize: 7.5),
+            cellAlignments: const {
+              3: pw.Alignment.centerRight,
+              4: pw.Alignment.centerRight,
+              5: pw.Alignment.centerRight,
+            },
+            columnWidths: const {
+              0: pw.FlexColumnWidth(1.05),
+              1: pw.FlexColumnWidth(1.25),
+              2: pw.FlexColumnWidth(1.35),
+              3: pw.FlexColumnWidth(0.75),
+              4: pw.FlexColumnWidth(1.05),
+              5: pw.FlexColumnWidth(1.05),
+            },
           ),
-          cellStyle: const pw.TextStyle(fontSize: 9),
-          cellAlignments: const {
-            1: pw.Alignment.centerRight,
-            2: pw.Alignment.centerRight,
-            3: pw.Alignment.centerRight,
-            4: pw.Alignment.centerRight,
-          },
-        ),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  'Subtotal: ${group.lineCount} líneas · ${group.units} unidades',
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 8,
+                  ),
+                ),
+                pw.Text(
+                  'Importe ${currencyFormat.format(group.amount)}'
+                  ' · IVA ${currencyFormat.format(group.vatAmount)}'
+                  ' · Total con IVA ${currencyFormat.format(group.totalWithVat)}',
+                  style: const pw.TextStyle(fontSize: 7.5),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 8),
+        ],
       pw.SizedBox(height: 12),
       pw.Container(
         padding: const pw.EdgeInsets.all(10),
@@ -106,7 +178,7 @@ class SalesReport extends ReportTemplate {
               'Resumen',
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
             ),
-            pw.Text('Número de ventas: ${sales.length}'),
+            pw.Text('Número de líneas: ${sales.length}'),
             pw.Text('Base imponible: ${currencyFormat.format(totalNet)}'),
             pw.Text('IVA: ${currencyFormat.format(totalVat)}'),
             pw.Text(

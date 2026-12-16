@@ -16,6 +16,28 @@ class _FakeSalesRepository implements SalesRepository {
   Future<List<Sale>> getSales() async => sales;
 }
 
+Sale _sale({
+  required String id,
+  required DateTime date,
+  required String category,
+  required int units,
+  required double unitPrice,
+  required double amount,
+  required double vatAmount,
+}) {
+  return Sale(
+    id: id,
+    date: date,
+    category: category,
+    customer: 'Cliente $id',
+    product: 'Producto $id',
+    units: units,
+    unitPrice: unitPrice,
+    amount: amount,
+    vatAmount: vatAmount,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -24,13 +46,20 @@ void main() {
       'id': 'V-001',
       'date': '2026-01-08',
       'category': 'Ropa',
-      'netAmount': 100,
+      'customer': 'Cliente A',
+      'product': 'Camiseta',
+      'units': 2,
+      'unitPrice': 50,
+      'amount': 100,
       'vatAmount': 21,
     });
 
     expect(sale.id, 'V-001');
     expect(sale.date, DateTime(2026, 1, 8));
     expect(sale.category, 'Ropa');
+    expect(sale.customer, 'Cliente A');
+    expect(sale.product, 'Camiseta');
+    expect(sale.units, 2);
     expect(sale.totalWithVat, 121);
   });
 
@@ -40,7 +69,28 @@ void main() {
         'id': 'V-001',
         'date': 'not-a-date',
         'category': 'Ropa',
-        'netAmount': 100,
+        'customer': 'Cliente A',
+        'product': 'Camiseta',
+        'units': 2,
+        'unitPrice': 50,
+        'amount': 100,
+        'vatAmount': 21,
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('Sale.fromJson rejects non-positive units', () {
+    expect(
+      () => Sale.fromJson({
+        'id': 'V-001',
+        'date': '2026-01-08',
+        'category': 'Ropa',
+        'customer': 'Cliente A',
+        'product': 'Camiseta',
+        'units': 0,
+        'unitPrice': 50,
+        'amount': 100,
         'vatAmount': 21,
       }),
       throwsFormatException,
@@ -71,7 +121,11 @@ void main() {
               id: 'V-001',
               date: DateTime(2026, 1, 8),
               category: 'Ropa',
-              netAmount: 100,
+              customer: 'Cliente A',
+              product: 'Camiseta',
+              units: 2,
+              unitPrice: 50,
+              amount: 100,
               vatAmount: 21,
             ),
           ]),
@@ -86,25 +140,31 @@ void main() {
 
   test('period filter includes the full end date', () {
     final sales = [
-      Sale(
+      _sale(
         id: 'V-start',
         date: DateTime(2026, 3, 1),
         category: 'Ropa',
-        netAmount: 10,
+        units: 1,
+        unitPrice: 10,
+        amount: 10,
         vatAmount: 2.1,
       ),
-      Sale(
+      _sale(
         id: 'V-end',
         date: DateTime(2026, 3, 31, 18, 30),
         category: 'Ropa',
-        netAmount: 20,
+        units: 1,
+        unitPrice: 20,
+        amount: 20,
         vatAmount: 4.2,
       ),
-      Sale(
+      _sale(
         id: 'V-after',
         date: DateTime(2026, 4, 1),
         category: 'Ropa',
-        netAmount: 30,
+        units: 1,
+        unitPrice: 30,
+        amount: 30,
         vatAmount: 6.3,
       ),
     ];
@@ -117,10 +177,61 @@ void main() {
     expect(filtered.map((sale) => sale.id), ['V-start', 'V-end']);
   });
 
+  test(
+    'sales groups sort by descending amount and aggregate line subtotals',
+    () {
+      final groups = groupSalesByCategory([
+        _sale(
+          id: 'V-1',
+          date: DateTime(2026, 1, 1),
+          category: 'Ropa',
+          units: 2,
+          unitPrice: 50,
+          amount: 100,
+          vatAmount: 21,
+        ),
+        _sale(
+          id: 'V-2',
+          date: DateTime(2026, 1, 2),
+          category: 'Ferretería',
+          units: 3,
+          unitPrice: 80,
+          amount: 240,
+          vatAmount: 50.4,
+        ),
+        _sale(
+          id: 'V-3',
+          date: DateTime(2026, 1, 3),
+          category: 'Ropa',
+          units: 1,
+          unitPrice: 75,
+          amount: 75,
+          vatAmount: 15.75,
+        ),
+      ]);
+
+      expect(groups.map((group) => group.category), ['Ferretería', 'Ropa']);
+      expect(groups.last.lineCount, 2);
+      expect(groups.last.units, 3);
+      expect(groups.last.amount, 175);
+      expect(groups.last.vatAmount, 36.75);
+    },
+  );
+
   test('sales PDF uses its selected period as the template subtitle', () async {
     await initializeDateFormatting('es_ES');
     final report = SalesReport(
-      sales: const [],
+      sales: [
+        _sale(
+          id: 'V-PDF',
+          date: DateTime(2026, 3, 10),
+          category: 'Ferretería',
+          units: 2,
+          unitPrice: 50,
+          amount: 100,
+          vatAmount: 21,
+        ),
+      ],
       periodLabel: 'Periodo: 1 mar 2026 – 31 mar 2026',
     );
 
