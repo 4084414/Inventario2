@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:almacenactividad1/models/sale.dart';
 import 'package:almacenactividad1/repositories/asset_sales_repository.dart';
 import 'package:almacenactividad1/repositories/sales_repository.dart';
+import 'package:almacenactividad1/reports/sales_report.dart';
 import 'package:almacenactividad1/screens/sales_report_screen.dart';
 
 class _FakeSalesRepository implements SalesRepository {
@@ -80,5 +82,50 @@ void main() {
 
     expect(find.text('Ropa'), findsOneWidget);
     expect(find.text('121.00 €'), findsOneWidget);
+  });
+
+  test('period filter includes the full end date', () {
+    final sales = [
+      Sale(
+        id: 'V-start',
+        date: DateTime(2026, 3, 1),
+        category: 'Ropa',
+        netAmount: 10,
+        vatAmount: 2.1,
+      ),
+      Sale(
+        id: 'V-end',
+        date: DateTime(2026, 3, 31, 18, 30),
+        category: 'Ropa',
+        netAmount: 20,
+        vatAmount: 4.2,
+      ),
+      Sale(
+        id: 'V-after',
+        date: DateTime(2026, 4, 1),
+        category: 'Ropa',
+        netAmount: 30,
+        vatAmount: 6.3,
+      ),
+    ];
+
+    final filtered = filterSalesByPeriod(
+      sales,
+      DateTimeRange(start: DateTime(2026, 3, 1), end: DateTime(2026, 3, 31)),
+    );
+
+    expect(filtered.map((sale) => sale.id), ['V-start', 'V-end']);
+  });
+
+  test('sales PDF uses its selected period as the template subtitle', () async {
+    await initializeDateFormatting('es_ES');
+    final report = SalesReport(
+      sales: const [],
+      periodLabel: 'Periodo: 1 mar 2026 – 31 mar 2026',
+    );
+
+    expect(report.subtitle, 'Periodo: 1 mar 2026 – 31 mar 2026');
+    final pdf = await report.generatePdf();
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
   });
 }

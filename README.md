@@ -9,6 +9,10 @@ En la pantalla del informe se puede filtrar por categoría y por stock bajo.
 Desde ahí también se puede previsualizar, imprimir, compartir o guardar el
 archivo `informe_inventario.pdf`.
 
+El informe de ventas carga sus datos mediante un repositorio desacoplado, con
+`assets/data/ventas.json` como fuente de ejemplo. Permite seleccionar o quitar
+un periodo de fechas y generar un PDF con los totales por categoría e IVA.
+
 La memoria explica cómo se construyó y qué cálculos incluye el informe:
 [`docs/memoria_informe.md`](docs/memoria_informe.md).
 
