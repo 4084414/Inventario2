@@ -4,29 +4,16 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../models/sale.dart';
+import '../models/sales_summary.dart';
 import '../reports/sales_report.dart';
 import '../repositories/sales_repository.dart';
 
 List<Sale> filterSalesByPeriod(List<Sale> sales, DateTimeRange? period) {
-  if (period == null) return List<Sale>.of(sales);
-
-  final start = DateTime(
-    period.start.year,
-    period.start.month,
-    period.start.day,
+  return SalesSummary.filterByPeriod(
+    sales,
+    start: period?.start,
+    end: period?.end,
   );
-  final endExclusive = DateTime(
-    period.end.year,
-    period.end.month,
-    period.end.day + 1,
-  );
-
-  return sales
-      .where(
-        (sale) =>
-            !sale.date.isBefore(start) && sale.date.isBefore(endExclusive),
-      )
-      .toList();
 }
 
 class SalesReportScreen extends StatefulWidget {
