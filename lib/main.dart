@@ -13,6 +13,7 @@ import 'package:printing/printing.dart';
 import 'repositories/asset_sales_repository.dart';
 import 'repositories/sales_repository.dart';
 import 'reports/report_template.dart';
+import 'screens/reports_menu_screen.dart';
 import 'screens/sales_report_screen.dart';
 
 // Cargamos la información de fechas en español antes de arrancar la aplicación.
@@ -276,6 +277,22 @@ class _PantallaInventarioState extends State<PantallaInventario> {
     );
   }
 
+  Future<void> _abrirMenuInformes() async {
+    final seleccion = await Navigator.of(context).push<ReportMenuOption>(
+      MaterialPageRoute<ReportMenuOption>(
+        builder: (context) => const ReportsMenuScreen(),
+      ),
+    );
+    if (!mounted || seleccion == null) return;
+
+    switch (seleccion) {
+      case ReportMenuOption.inventory:
+        await _abrirInforme();
+      case ReportMenuOption.sales:
+        await _abrirInformeVentas();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final categorias = _categorias;
@@ -286,9 +303,9 @@ class _PantallaInventarioState extends State<PantallaInventario> {
         title: const Text('Mi inventario'),
         actions: [
           IconButton(
-            tooltip: 'Informe de ventas',
-            onPressed: _abrirInformeVentas,
-            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Informes',
+            onPressed: _abrirMenuInformes,
+            icon: const Icon(Icons.assessment_outlined),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:printing/printing.dart';
 import 'package:almacenactividad1/models/sale.dart';
 import 'package:almacenactividad1/repositories/asset_sales_repository.dart';
 import 'package:almacenactividad1/repositories/sales_repository.dart';
@@ -113,6 +114,7 @@ void main() {
   testWidgets('SalesReportScreen receives sales through its repository', (
     tester,
   ) async {
+    await initializeDateFormatting('es_ES');
     await tester.pumpWidget(
       MaterialApp(
         home: SalesReportScreen(
@@ -132,10 +134,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Ropa'), findsOneWidget);
-    expect(find.text('121.00 €'), findsOneWidget);
+    expect(find.byType(PdfPreview), findsOneWidget);
+    expect(find.text('Imprimir PDF'), findsOneWidget);
+    expect(find.text('Compartir PDF'), findsOneWidget);
+    expect(find.text('Guardar PDF'), findsOneWidget);
   });
 
   test('chart axis uses rounded ticks that cover the largest category', () {

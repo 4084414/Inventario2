@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -71,21 +74,149 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         '${dateFormat.format(period.end)}';
   }
 
+  Future<Uint8List> _createPdf() async {
+    final sales = filterSalesByPeriod(await _salesFuture, _period);
+    return SalesReport(sales: sales, periodLabel: _periodLabel).generatePdf();
+  }
+
   Future<void> _printPdf() async {
     try {
-      final sales = filterSalesByPeriod(await _salesFuture, _period);
-      final report = SalesReport(sales: sales, periodLabel: _periodLabel);
       await Printing.layoutPdf(
         name: 'informe_ventas.pdf',
         format: PdfPageFormat.a4,
-        onLayout: (_) => report.generatePdf(),
+        onLayout: (_) => _createPdf(),
       );
     } on Exception catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo preparar el informe: $error')),
-      );
+      _showError(error);
     }
+  }
+
+  Future<void> _sharePdf() async {
+    try {
+      await Printing.sharePdf(
+        bytes: await _createPdf(),
+        filename: 'informe_ventas.pdf',
+      );
+    } on Exception catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _savePdf() async {
+    try {
+      final path = await FileSaver.instance.saveAs(
+        name: 'informe_ventas',
+        bytes: await _createPdf(),
+        fileExtension: 'pdf',
+        mimeType: MimeType.pdf,
+        dialogTitle: 'Guardar informe de ventas',
+      );
+      if (!mounted) return;
+      final message = path == null
+          ? 'No se guardó el informe.'
+          : 'El informe se guardó como informe_ventas.pdf.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } on Exception catch (error) {
+      _showError(error);
+    }
+  }
+
+  void _showError(Exception error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('No se pudo preparar el informe: $error')),
+    );
+  }
+
+  String get _previewKey {
+    final period = _period;
+    if (period == null) return 'todas-las-fechas';
+    return '${period.start.year}-${period.start.month}-${period.start.day}-'
+        '${period.end.year}-${period.end.month}-${period.end.day}';
+  }
+
+  Widget _buildReportContent() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Column(
+            children: [
+              Text(_periodLabel),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _printPdf,
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('Imprimir PDF'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _sharePdf,
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Compartir PDF'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('guardarPdfVentas'),
+                    onPressed: _savePdf,
+                    icon: const Icon(Icons.save_alt_outlined),
+                    label: const Text('Guardar PDF'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: PdfPreview(
+            key: ValueKey(_previewKey),
+            build: (_) => _createPdf(),
+            pdfFileName: 'informe_ventas.pdf',
+            initialPageFormat: PdfPageFormat.a4,
+            canChangePageFormat: false,
+            canChangeOrientation: false,
+            allowPrinting: false,
+            allowSharing: false,
+            useActions: false,
+            canDebug: false,
+            shouldRepaint: true,
+            loadingWidget: const Center(child: CircularProgressIndicator()),
+            onError: (context, error) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('No se pudo mostrar el PDF: $error'),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoadingError(Object error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'No se pudieron cargar las ventas: $error',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _retry,
+              child: const Text('Volver a intentar'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -105,11 +236,6 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               onPressed: _clearPeriod,
               icon: const Icon(Icons.filter_alt_off),
             ),
-          IconButton(
-            tooltip: 'Imprimir informe PDF',
-            onPressed: _printPdf,
-            icon: const Icon(Icons.print_outlined),
-          ),
         ],
       ),
       body: FutureBuilder<List<Sale>>(
@@ -118,27 +244,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'No se pudieron cargar las ventas: ${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _retry,
-                      child: const Text('Volver a intentar'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
+          if (snapshot.hasError) return _buildLoadingError(snapshot.error!);
 
           final allSales = snapshot.data;
           if (allSales == null) {
@@ -146,49 +252,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               child: Text('El repositorio no devolvió ventas.'),
             );
           }
-          final sales = filterSalesByPeriod(allSales, _period);
-          if (sales.isEmpty) {
-            return Center(
-              child: Text(
-                _period == null
-                    ? 'No hay ventas disponibles.'
-                    : 'No hay ventas en el periodo seleccionado.',
-              ),
-            );
-          }
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_periodLabel),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: sales.length,
-                  separatorBuilder: (context, index) =>
-                      const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final sale = sales[index];
-                    final date =
-                        '${sale.date.year.toString().padLeft(4, '0')}-'
-                        '${sale.date.month.toString().padLeft(2, '0')}-'
-                        '${sale.date.day.toString().padLeft(2, '0')}';
-                    return ListTile(
-                      title: Text(sale.category),
-                      subtitle: Text(
-                        '$date · Base: ${sale.netAmount.toStringAsFixed(2)} €'
-                        ' · IVA: ${sale.vatAmount.toStringAsFixed(2)} €',
-                      ),
-                      trailing: Text(
-                        '${sale.totalWithVat.toStringAsFixed(2)} €',
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
+          return _buildReportContent();
         },
       ),
     );

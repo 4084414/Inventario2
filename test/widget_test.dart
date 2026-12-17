@@ -115,6 +115,46 @@ Future<void> _abrirInventario(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('el menú de informes abre el informe de inventario', (
+    tester,
+  ) async {
+    await _abrirInventario(tester);
+
+    await tester.tap(find.byTooltip('Informes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Informe de inventario'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.byType(PdfPreview), findsOneWidget);
+    expect(find.text('Imprimir PDF'), findsOneWidget);
+    expect(find.text('Compartir PDF'), findsOneWidget);
+    expect(find.text('Guardar PDF'), findsOneWidget);
+  });
+
+  testWidgets('el menú de informes abre el informe de ventas', (tester) async {
+    await initializeDateFormatting('es_ES');
+    await _abrirInventario(tester);
+
+    await tester.tap(find.byTooltip('Informes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informe de inventario'), findsOneWidget);
+    expect(find.text('Informe de ventas'), findsOneWidget);
+
+    await tester.tap(find.text('Informe de ventas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.text('Informe de ventas'), findsOneWidget);
+    expect(find.byType(PdfPreview), findsOneWidget);
+    expect(find.text('Imprimir PDF'), findsOneWidget);
+    expect(find.text('Compartir PDF'), findsOneWidget);
+    expect(find.text('Guardar PDF'), findsOneWidget);
+  });
+
   testWidgets('añade y elimina productos sin confirmación', (tester) async {
     await tester.pumpWidget(const AplicacionInventario());
     await tester.runAsync(

@@ -14,6 +14,10 @@ El informe de ventas carga sus datos mediante un repositorio desacoplado, con
 un periodo de fechas y generar un PDF con gráfico de importe por categoría,
 detalle de líneas y subtotales con IVA.
 
+El botón «Informes» abre el menú común para acceder al informe de inventario o
+al de ventas. Ambos disponen de vista previa, impresión, compartir y guardar
+el PDF.
+
 La memoria explica cómo se construyó y qué cálculos incluye el informe:
 [`docs/memoria_informe.md`](docs/memoria_informe.md).
 
